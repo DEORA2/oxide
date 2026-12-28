@@ -79,7 +79,7 @@ Needs a current Rust (built with 1.101) and the Visual Studio C++ build tools.
 cargo build --release
 ```
 
-A program built this way updates itself from this page too, so the next release would replace your own build. To prevent that, turn off "Keep Oxide up to date" in Settings, or empty `assets/update-key.der` before you build.
+A program built this way updates itself from this page too, so the next release would replace your own build. To prevent that, turn off "Keep Oxide up to date" in Settings, or empty both `assets/*-key.der` before you build.
 
 If the project sits in a deeply nested folder, linking can fail with `LNK1104` because paths pass 260 characters. Move it somewhere shorter or set `CARGO_TARGET_DIR` to a short path.
 
@@ -99,7 +99,7 @@ node tests/check-exe.mjs dist/oxide-browser.exe "dist/Oxide Setup.exe"
 
 ## Releasing
 
-`tools/update-key.ps1` makes the signing key, once. The secret half stays in a folder outside the project under a password; the public half, `assets/update-key.der`, belongs to the program. As long as that file is empty, updates are off.
+`tools/publish-key.ps1` makes the signing key, once. Windows locks its secret half, which stays in a folder outside the project, so that only one Windows account on one computer can use it, without a password. `tools/update-key.ps1` makes a spare one under a password that can be copied to a safe place, for the day that computer is lost. The public halves, `assets/*-key.der`, belong to the program, which accepts either. As long as both files are empty, updates are off.
 
 For a new version, raise the number in `Cargo.toml`, write what is new into `CHANGES.md`, commit, push, and run
 
@@ -107,10 +107,10 @@ For a new version, raise the number in `Cargo.toml`, write what is new into `CHA
 powershell -ExecutionPolicy Bypass -File tools\release.ps1
 ```
 
-It builds and tests, asks for the password, signs, asks again, and publishes `Oxide-Setup.exe` and `update.txt`. With `-Rehearse` it stops before publishing.
+It builds, tests, signs, and publishes `Oxide-Setup.exe` and `update.txt` without asking. With `-Rehearse` it stops before publishing; with `-Spare` it signs with the spare key.
 
 - `update.txt` has the signatures (ECDSA P-256, base64) in its first line. The rest is what they sign: version, size and SHA-256 of the setup file, SHA-256 of the program, and the notes.
-- To change to another key, add the new public half to `KEYS` in `src/update.rs`, publish a version signed with the old one, and sign with the new one after that. If the only key is lost, everyone has to install the next version by hand.
+- To change to another key, add the new public half to `KEYS` in `src/update.rs`, publish a version signed with an old one, and sign with the new one after that. If all keys are lost, everyone has to install the next version by hand.
 - After an update that failed, the old version opens a profile that the new one has already used. So stored data may gain fields, entries and tables, but nothing that is there may change its meaning or be removed.
 
 ## Data and options

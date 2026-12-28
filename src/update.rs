@@ -30,8 +30,9 @@ use crate::guard::{test_var, testing};
 use crate::util::*;
 
 const RELEASES: &str = "https://github.com/DEORA2/oxide/releases";
-/// Whose signature counts. The first one is in use, any others stand by for a change. Without a key there are no updates.
-const KEYS: &[&[u8]] = &[include_bytes!("../assets/update-key.der")];
+/// Whose signature counts: the key that signs every release, and the spare one for the day that is lost. Without a key
+/// there are no updates.
+const KEYS: &[&[u8]] = &[include_bytes!("../assets/publish-key.der"), include_bytes!("../assets/update-key.der")];
 const NOTE: &str = "update.txt";
 const SETUP: &str = "Oxide-Setup.exe";
 /// Says whose folder it is, for the day that copy is gone.

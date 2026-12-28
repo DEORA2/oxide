@@ -19,6 +19,6 @@ $dist = New-Item -ItemType Directory -Force (Join-Path $root 'dist')
 if ($LASTEXITCODE) { throw 'The installer could not be put together.' }
 Copy-Item "$out\oxide-browser.exe" $dist
 Get-ChildItem $dist | Select-Object Name, Length
-if (-not (Get-Item (Join-Path $root 'assets\update-key.der')).Length) {
-    Write-Warning 'There is no key yet, so this Oxide does not update itself. Run tools\update-key.ps1 and build again before you give it to anybody.'
+if (-not (Get-Item (Join-Path $root 'assets\publish-key.der')).Length) {
+    Write-Warning 'The key that signs releases is not made yet, so this Oxide will not take them. Run tools\publish-key.ps1 and build again before you give it to anybody.'
 }

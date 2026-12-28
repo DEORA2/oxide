@@ -68,7 +68,7 @@ suite('tools', 9461, async (b, s, check) => {
   const active = () => b.ui.eval("document.querySelector('.tab.on')?.data");
   const titled = (t) => until(t, async () => (await active())?.title === t);
   const text = () => b.menu.eval("document.querySelector('#root').innerText");
-  const shows = (what) => until(what, async () => { const t = await text(); return t.includes(what) && t; }, 5000);
+  const shows = (what) => until(what, async () => { const t = await text(); return t.includes(what) && t; }, 5000).catch(async (e) => { throw new Error(`${e.message}; the menu says ${JSON.stringify((await text()).slice(0, 80))}, the page ${JSON.stringify(await (await b.page(`${root}/`)).eval("[document.visibilityState,...['pointerdown','contextmenu'].map((x)=>performance.eventCounts.get(x))]"))}`); });
   const press = (label) => b.menu.eval(`(()=>{const e=[...document.querySelectorAll('#root button')].find(e=>e.innerText.trim().startsWith(${JSON.stringify(label)}));if(!e)throw new Error('no button '+${JSON.stringify(label)});e.click()})()`);
   let calls = 1e6;
   const ask = (page, cmd, args = {}) => page.eval(`new Promise(d=>{const f=(e)=>{if(e.data.re===${++calls}){chrome.webview.removeEventListener('message',f);d(e.data.data)}};chrome.webview.addEventListener('message',f);chrome.webview.postMessage(${JSON.stringify({ cmd, args, id: calls })})})`);
