@@ -1,0 +1,5 @@
+# The C runtime goes into the program, so it starts on a PC without the Visual C++ package and never looks for
+# vcruntime140.dll beside itself. Control Flow Guard makes memory errors harder to turn into running code.
+# A RUSTFLAGS variable would replace these: tests/check-exe.mjs looks at the finished program.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static", "-C", "control-flow-guard"]

@@ -1,0 +1,24 @@
+! Title: Oxide fixes
+! Exceptions for places where the lists above stop a page from working. Part of Oxide, not of EasyList.
+! Google's cookie page refuses every answer while its log request fails, which locks people out of the
+! Chrome Web Store, Search and YouTube. Checked on consent.google.com, 25 December 2026.
+@@||play.google.com/log^$domain=consent.google.com|consent.youtube.com
+! Shops pay the site that sent you through these. A link you pressed may lead there; as pop-ups they are still judged by the press.
+@@||prf.hn^$popup
+@@||jdoqocy.com^$popup
+@@||kqzyfj.com^$popup
+@@||flexlinks.com^$popup
+@@||tradedoubler.com^$popup
+@@||adrecord.com^$popup
+@@||affiliatefuture.com^$popup
+@@||partner-ads.com^$popup
+@@||ojrq.net^$popup
+@@||redirectingat.com^$popup
+@@||webgains.com^$popup
+@@||adtraction.com^$popup
+@@||admitad.com^$popup
+! Companies whose own websites people visit on purpose.
+@@||adroll.com^$popup
+@@||mediavine.com^$popup
+@@||buysellads.com^$popup
+@@||carbonads.com^$popup

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Oxide</title>
+<link rel="stylesheet" href="/common.css">
+<link rel="stylesheet" href="/look.css">
+<link rel="stylesheet" href="/chrome.css">
+</head>
+<body>
+<header id="strip">
+  <button id="space" class="tool" hidden><i></i><span class="cut"></span></button>
+  <div id="tabs" role="tablist" aria-label="Tabs"></div>
+  <button id="add" class="tool" data-tip="New tab" data-key="tab.new" aria-label="New tab"></button>
+  <div id="drag"></div>
+  <span id="badge" hidden>Private</span>
+  <button id="alltabs" class="tool" data-tip="Find an open tab" data-key="tabs.search" aria-label="Find an open tab"></button>
+  <div id="win">
+    <button data-cmd="win.min" aria-label="Minimize"></button>
+    <button data-cmd="win.max" aria-label="Maximize"></button>
+    <button data-cmd="win.close" aria-label="Close window"></button>
+  </div>
+</header>
+<nav id="bar" aria-label="Toolbar">
+  <button class="tool" id="back" data-tip="Back" data-key="nav.back" data-more=". Right-click for a list." aria-label="Back"></button>
+  <button class="tool" id="fwd" data-tip="Forward" data-key="nav.forward" data-more=". Right-click for a list." aria-label="Forward"></button>
+  <button class="tool" id="reload"></button>
+  <button class="tool" id="home" data-tip="Home" data-key="nav.home" aria-label="Home" hidden></button>
+  <div id="address">
+    <button id="site" class="tool small" title="About this site" aria-label="About this site"></button>
+    <span id="where" aria-hidden="true"><span><i></i><b></b></span><i></i></span>
+    <input id="url" type="text" spellcheck="false" autocomplete="off" aria-label="Address and search">
+    <span id="note" class="chip" role="status" hidden></span>
+    <button id="held" class="chip" hidden></button>
+    <button id="restarted" class="chip" hidden title="The browser engine stopped, so Oxide started again with your tabs. Private windows and unfinished downloads were lost. Click to dismiss.">Recovered from a crash</button>
+    <button id="renew" class="chip main" hidden>Restart to finish update</button>
+    <button id="zoom" class="chip" title="Reset zoom" hidden></button>
+    <button id="install" class="chip main" hidden></button>
+    <button class="tool small" id="article" data-tip="Reading view" data-key="page.read" aria-label="Reading view" hidden></button>
+    <button id="star" class="tool small"></button>
+  </div>
+  <button class="tool" id="shield"><b hidden></b></button>
+  <span id="extarea"><span id="exts"></span><button class="tool" id="extmenu" title="Extensions" aria-label="Extensions"></button></span>
+  <button class="tool" id="downloads" data-tip="Downloads" data-key="open.downloads" aria-label="Downloads"><i hidden></i></button>
+  <button class="tool" id="bookmarks" data-tip="Bookmarks" data-key="open.bookmarks" aria-label="Bookmarks" hidden></button>
+  <button class="tool" id="history" data-tip="History" data-key="open.history" aria-label="History" hidden></button>
+  <button class="tool" id="split" data-tip="Split view" data-key="split.toggle" aria-label="Split view" hidden></button>
+  <button class="tool" id="read" data-tip="Reading view" data-key="page.read" aria-label="Reading view" hidden></button>
+  <button class="tool" id="menu" title="Menu" aria-label="Menu"></button>
+  <div id="line" hidden></div>
+</nav>
+<div id="marks" hidden><div id="marklist"></div><button id="moremarks" class="more-marks" title="More bookmarks" aria-label="More bookmarks" hidden></button></div>
+<aside id="side" aria-label="Tabs" hidden>
+  <button id="small" class="tool" data-tip="Only icons" data-key="tabs.small" aria-label="Only icons"></button>
+</aside>
+<script type="module" src="/chrome.js"></script>
+</body>
+</html>

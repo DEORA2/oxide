@@ -1,0 +1,27 @@
+[package]
+name = "oxide-browser"
+version = "0.4.0"
+edition = "2024"
+
+[dependencies]
+adblock = { version = "0.14.0", default-features = false, features = ["embedded-domain-resolver", "full-regex-handling"] }
+base64 = "0.23.1"
+percent-encoding = "2.3.2"
+psl = "2.1.284"
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+ureq = { version = "3.6.0", default-features = false, features = ["native-tls", "gzip"] }
+url = "2.5.9"
+webview2-com = "0.39.1"
+windows = { version = "0.62.2", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_System_LibraryLoader", "Win32_System_Com", "Win32_Graphics_Gdi", "Win32_Graphics_Dwm", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_System_WinRT", "Win32_UI_Controls", "Win32_Security", "Win32_System_Threading", "Win32_System_Memory", "Win32_System_DataExchange", "Win32_UI_Shell_Common", "Win32_System_Variant", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_Storage_FileSystem", "Win32_System_Antimalware", "Win32_System_SystemServices", "Win32_System_Ole", "Win32_Security_Cryptography"] }
+zip = { version = "9.10.1", default-features = false, features = ["deflate"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true
+
+[build-dependencies]
+winresource = "0.1.34"

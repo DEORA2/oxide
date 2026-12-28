@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Send sign-ins to Oxide</title>
+<style>
+  :root { color-scheme: light dark; font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+  body { max-width: 34em; margin: 12vh auto; padding: 0 24px; }
+  h1 { font-size: 26px; font-weight: 600; margin: 0 0 12px; }
+  label { display: block; margin: 18px 0; }
+  button { font: inherit; padding: 8px 18px; border-radius: 8px; border: 1px solid #8888; cursor: pointer; }
+  #send { background: #b4481e; border-color: #b4481e; color: #fff; }
+  #say { min-height: 1.5em; }
+</style>
+<h1>Send sign-ins to Oxide</h1>
+<p>This copies the cookies of <span id="from">this browser</span> to Oxide on this computer, so that you stay signed in there. They do not go over the internet.</p>
+<p><b>Cookies work like passwords.</b> Go on only if you started this in Oxide yourself.</p>
+<label><input type="checkbox" id="stores" checked> Also what the sites in open tabs keep in local storage. A few sites hold their sign-in there.</label>
+<button id="send">Send to Oxide</button> <button id="gone">Remove this helper</button>
+<p id="say" role="status"></p>
+<form id="out" method="post" enctype="text/plain" hidden><textarea name="data"></textarea></form>
+<script type="module" src="send.js"></script>

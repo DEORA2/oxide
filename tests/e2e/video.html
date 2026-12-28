@@ -1,0 +1,73 @@
+<title>Video</title>
+<body style="margin:0"><video id="v" muted style="width:100%;height:80vh" onclick="this.requestFullscreen()"></video>
+<script>
+let clip;
+// ---- just enough Matroska to wrap encoded frames
+const num = (n, len) => Uint8Array.from({ length: len }, (_, i) => Number((BigInt(n) >> BigInt(8 * (len - 1 - i))) & 255n));
+const bytes = (id) => id.match(/../g).map((x) => parseInt(x, 16));
+const join = (parts) => { const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of parts) { out.set(p, at); at += p.length; } return out; };
+function el(id, ...parts) {
+  const body = join(parts.map((p) => (typeof p === 'number' ? num(p, 4) : typeof p === 'string' ? new TextEncoder().encode(p) : p)));
+  const size = num(body.length, 8);
+  size[0] = 1; // marks an 8-byte length
+  return join([bytes(id), size, body]);
+}
+async function encode(codec, codecId, count) {
+  const chunks = [];
+  let extra = new Uint8Array(0), failed;
+  const enc = new VideoEncoder({ error: (e) => { failed = e; }, output: (c, meta) => {
+    const d = meta?.decoderConfig?.description;
+    if (d) extra = new Uint8Array(ArrayBuffer.isView(d) ? d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength) : d.slice(0));
+    const data = new Uint8Array(c.byteLength);
+    c.copyTo(data);
+    chunks.push({ key: c.type === 'key', data });
+  } });
+  const c = new OffscreenCanvas(3840, 2160), x = c.getContext('2d', { alpha: false });
+  const cfg = { codec, width: 3840, height: 2160, bitrate: 40e6, framerate: 60, latencyMode: 'realtime', ...(codecId.includes('AVC') ? { avc: { format: 'avc' } } : {}) };
+  const hw = { ...cfg, hardwareAcceleration: 'prefer-hardware' };
+  enc.configure((await VideoEncoder.isConfigSupported(hw).catch(() => ({}))).supported ? hw : cfg);
+  for (let n = 0; n < count && !failed; n++) {
+    const g = x.createLinearGradient(0, 0, 3840, 2160);
+    g.addColorStop(0, `hsl(${n} 80% 50%)`); g.addColorStop(1, `hsl(${n + 120} 80% 40%)`);
+    x.fillStyle = g; x.fillRect(0, 0, 3840, 2160);
+    x.fillStyle = '#fff'; x.fillRect((n * 32) % 3600, 900, 240, 240); x.font = '300px sans-serif'; x.fillText(n, 200, 600);
+    const f = new VideoFrame(c, { timestamp: Math.round(n * 1e6 / 60), duration: 16667 });
+    enc.encode(f, { keyFrame: n % 60 === 0 });
+    f.close();
+    while (enc.encodeQueueSize > 4) await new Promise((r) => setTimeout(r, 2));
+  }
+  await enc.flush();
+  if (failed) throw failed;
+  const at = (n) => Math.round(n * 1e4 / 60); // tenths of a millisecond
+  const clusters = [];
+  for (let k = 0; k < chunks.length; k += 60) {
+    clusters.push(el('1f43b675', el('e7', at(k)), ...chunks.slice(k, k + 60).map((f, i) => el('a3', Uint8Array.of(0x81), num(at(k + i) - at(k), 2), Uint8Array.of(f.key ? 0x80 : 0), f.data))));
+  }
+  const length = new Uint8Array(8);
+  new DataView(length.buffer).setFloat64(0, at(chunks.length));
+  const type = codecId === 'V_VP9' ? 'webm' : 'matroska';
+  const file = [
+    el('1a45dfa3', el('4286', 1), el('42f7', 1), el('42f2', 4), el('42f3', 8), el('4282', type), el('4287', 4), el('4285', 2)),
+    el('18538067',
+      el('1549a966', el('2ad7b1', 100000), el('4489', length), el('4d80', 'oxide'), el('5741', 'oxide')),
+      el('1654ae6b', el('ae', el('d7', 1), el('73c5', 1), el('83', 1), el('9c', 0), el('86', codecId), ...(extra.length ? [el('63a2', extra)] : []), el('e0', el('b0', 3840), el('ba', 2160)))),
+      ...clusters)];
+  clip = new Blob(file, { type: type === 'webm' ? 'video/webm' : 'video/x-matroska' });
+  return { size: clip.size, frames: chunks.length };
+}
+async function playback() {
+  const hz = await new Promise((done) => { const t = []; const f = (now) => { t.push(now); t.length < 40 ? requestAnimationFrame(f) : done(Math.round(39000 / (t.at(-1) - t[0]))); }; requestAnimationFrame(f); });
+  v.src = URL.createObjectURL(clip);
+  await new Promise((ok, no) => { v.oncanplaythrough = ok; v.onerror = () => no(new Error(v.error.message)); });
+  const drops = [];
+  let last = 0, late = 0; // late: dropped after the first half second, when the decoder has started
+  const watch = () => { const d = v.getVideoPlaybackQuality().droppedVideoFrames; if (d > last) { drops.push(`${v.currentTime.toFixed(2)} (+${d - last})`); if (v.currentTime > 0.5) late += d - last; } last = d; if (!v.ended) v.requestVideoFrameCallback(watch); };
+  v.requestVideoFrameCallback(watch);
+  const ended = new Promise((ok) => { v.onended = ok; });
+  const began = performance.now();
+  await v.play();
+  await ended;
+  const q = v.getVideoPlaybackQuality();
+  return { width: v.videoWidth, height: v.videoHeight, seconds: v.duration, took: (performance.now() - began) / 1000, total: q.totalVideoFrames, dropped: q.droppedVideoFrames, late, drops, hz };
+}
+</script>

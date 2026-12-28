@@ -1,0 +1,94 @@
+/* Iron greys with a rust accent. Every surface and state in the browser UI uses these names.
+   `look.css`, which Rust writes from the settings, comes after this and replaces what the user changed. */
+@property --strip { syntax: "<color>"; inherits: true; initial-value: #d3d8dd; }
+@property --surface { syntax: "<color>"; inherits: true; initial-value: #f7f8f9; }
+@property --raised { syntax: "<color>"; inherits: true; initial-value: #ffffff; }
+@property --field { syntax: "<color>"; inherits: true; initial-value: #e8ebee; }
+@property --line { syntax: "<color>"; inherits: true; initial-value: #dce0e4; }
+@property --text { syntax: "<color>"; inherits: true; initial-value: #1d2125; }
+@property --muted { syntax: "<color>"; inherits: true; initial-value: #59626b; }
+@property --strip-text { syntax: "<color>"; inherits: true; initial-value: #414649; }
+@property --accent { syntax: "<color>"; inherits: true; initial-value: #b0451a; }
+@property --accent-text { syntax: "<color>"; inherits: true; initial-value: #ffffff; }
+@property --accent-soft { syntax: "<color>"; inherits: true; initial-value: #b0451a1a; }
+:root {
+  color-scheme: light dark;
+  --hover: color-mix(in srgb, var(--text) 7%, transparent);
+  --press: color-mix(in srgb, var(--text) 13%, transparent);
+  --shadow: 0 1px 2px #1d212514, 0 6px 18px #1d212529;
+  /* Speeds: t1 for hover, press and focus, t2 for small things coming or going, t3 for colors changing over. */
+  --t1: calc(100ms * var(--pace, 1));
+  --t2: calc(160ms * var(--pace, 1));
+  --t3: calc(240ms * var(--pace, 1));
+  --out: cubic-bezier(.2, 0, 0, 1);
+  interpolate-size: allow-keywords;
+  font: 13px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  transition: --strip var(--t3), --surface var(--t3), --raised var(--t3), --field var(--t3), --line var(--t3), --text var(--t3), --muted var(--t3),
+    --strip-text var(--t3), --accent var(--t3), --accent-text var(--t3), --accent-soft var(--t3);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --shadow: 0 1px 2px #0006, 0 8px 22px #0007; }
+}
+:root.private {
+  color-scheme: dark;
+  --strip: #1b1627;
+  --surface: #2a2339;
+  --raised: #342c46;
+  --field: #1d182a;
+  --line: #423857;
+  --text: #f0edf6;
+  --muted: #aea5c2;
+  --strip-text: #c4bdd3;
+  --accent: #bfa5f5;
+  --accent-text: #1d1433;
+  --accent-soft: #bfa5f526;
+  --good: #6cc48d;
+  --bad: #ff8a80;
+}
+
+*, ::before, ::after { box-sizing: border-box; }
+body { margin: 0; color: var(--text); background: var(--surface); }
+[hidden] { display: none !important; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { border: 0; background: none; padding: 0; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+.fav { width: 16px; height: 16px; flex: none; display: grid; place-items: center; }
+.fav img { width: 16px; height: 16px; object-fit: contain; }
+.fav svg { width: 16px; height: 16px; color: var(--muted); }
+.cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.muted { color: var(--muted); }
+
+.btn { padding: 6px 14px; border-radius: 6px; background: var(--field); border: 1px solid var(--line); white-space: nowrap; transition: background-color var(--t1), scale var(--t1) var(--out), opacity var(--t2); }
+.btn:hover { background: color-mix(in srgb, var(--field), var(--text) 7%); }
+.btn:active { background: color-mix(in srgb, var(--field), var(--text) 13%); scale: .98; }
+.btn.main { background: var(--accent); border-color: transparent; color: var(--accent-text); font-weight: 600; }
+.btn.main:hover { background: color-mix(in srgb, var(--accent), var(--accent-text) 12%); }
+.btn.sure { background: var(--bad); color: var(--raised); }
+.btn.danger { color: var(--bad); }
+.btn:disabled { opacity: .5; }
+
+.input { width: 100%; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--field); }
+.input { outline: 2px solid transparent; outline-offset: -1px; transition: outline-color var(--t1), background-color var(--t1); }
+.input:focus { outline-color: var(--accent); }
+
+.switch { appearance: none; width: 36px; height: 20px; margin: 0; flex: none; border-radius: 10px; background: var(--muted); position: relative; transition: background-color var(--t2) var(--out); }
+.switch::before { content: ""; position: absolute; width: 14px; height: 14px; left: 3px; top: 3px; border-radius: 50%; background: var(--raised); transition: translate var(--t2) var(--out), scale var(--t2) var(--out); }
+.switch:active::before { scale: 1.12; }
+.switch:checked { background: var(--accent); }
+.switch:checked::before { translate: 16px 0; }
+
+/* A ghost of something that was removed, fading where it stood. */
+.gone { pointer-events: none; overflow: hidden; }
+
+.spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+@keyframes spin { to { rotate: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: wait 1.6s ease-in-out infinite alternate; } }
+@keyframes wait { to { opacity: .35; } }
+
+/* The bar inside a running download. It moves at the pace the numbers arrive. */
+.bar { display: block; height: 4px; margin-top: 5px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.bar::after { content: ""; display: block; height: 100%; background: var(--accent); transform: scaleX(var(--p, 0)); transform-origin: left; transition: transform calc(250ms * var(--pace, 1)) linear; }
+.bar.unsure::after { animation: unsure 1.6s ease-in-out infinite; transform-origin: center; }
+@keyframes unsure { 0%, 100% { transform: translateX(-35%) scaleX(.3); } 50% { transform: translateX(35%) scaleX(.3); } }
