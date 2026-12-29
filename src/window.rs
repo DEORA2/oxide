@@ -288,9 +288,9 @@ impl Window {
         Ok(win)
     }
 
-    /// Another window. A normal one shows the same space as this one.
-    pub fn open_beside_this(&self, private: bool) -> Result<Rc<Window>> {
-        let w = Window::open(private, None)?;
+    /// Another window. A normal one shows the same space as this one. `place` is as in the stored session.
+    pub fn open_beside_this(&self, private: bool, place: Option<&Value>) -> Result<Rc<Window>> {
+        let w = Window::open(private, place)?;
         if !private && !self.private {
             w.space.set(self.space.get());
         }
@@ -322,7 +322,8 @@ impl Window {
                         }
                         Ok(())
                     })), &mut token)?;
-                    v.ctl.add_AcceleratorKeyPressed(&keys::handler(Rc::downgrade(&win), false), &mut token)
+                    let me = Rc::downgrade(&win);
+                    v.ctl.add_AcceleratorKeyPressed(&keys::handler(move || me.upgrade(), false), &mut token)
                 }
             };
             if let Err(e) = setup() {
@@ -377,7 +378,8 @@ impl Window {
                     }
                     Ok(())
                 })), &mut token);
-                let _ = v.ctl.add_AcceleratorKeyPressed(&keys::handler(Rc::downgrade(&win), false), &mut token);
+                let me = Rc::downgrade(&win);
+                let _ = v.ctl.add_AcceleratorKeyPressed(&keys::handler(move || me.upgrade(), false), &mut token);
             }
             v.navigate(MENUS);
             *win.overlay.view.borrow_mut() = Some(v);
@@ -463,6 +465,51 @@ impl Window {
             r.left = ((deck::side_width(&app().settings.borrow()) * self.ui()).round() as i32).min(r.right / 2);
         }
         r
+    }
+
+    /// A place in the toolbar, in its own pixels, as a place on the screen.
+    pub fn from_toolbar(&self, x: f64, y: f64) -> POINT {
+        let mut p = POINT { x: (x * self.ui()).round() as i32, y: (y * self.ui()).round() as i32 + self.bar_top() };
+        let _ = unsafe { ClientToScreen(self.hwnd, &mut p) };
+        p
+    }
+    fn to_toolbar(&self, mut p: POINT) -> (f64, f64) {
+        let _ = unsafe { ScreenToClient(self.hwnd, &mut p) };
+        (f64::from(p.x) / self.ui(), f64::from(p.y - self.bar_top()) / self.ui())
+    }
+    /// Whether a place on the screen is on the toolbar or the strip at the side, where tabs can be dropped.
+    pub fn on_strip(&self, mut p: POINT) -> bool {
+        let page = self.page_rect();
+        let _ = unsafe { ScreenToClient(self.hwnd, &mut p) };
+        self.fullscreen.get().is_none() && (p.y < page.top || p.x < page.left)
+    }
+    /// A tab was dropped there: the toolbar finds its place in the row.
+    pub fn tell_landed(&self, id: u32, at: POINT) {
+        let (x, y) = self.to_toolbar(at);
+        self.tell_toolbar(json!({"type": "landed", "id": id, "x": x, "y": y}));
+    }
+    /// Where the window is when it does not fill the screen.
+    pub fn normal_rect(&self) -> RECT {
+        self.placement().rcNormalPosition
+    }
+    fn placement(&self) -> WINDOWPLACEMENT {
+        let mut p = WINDOWPLACEMENT { length: size_of::<WINDOWPLACEMENT>() as u32, ..Default::default() };
+        let _ = unsafe { GetWindowPlacement(self.hwnd, &mut p) };
+        self.fullscreen.get().unwrap_or(p)
+    }
+    pub fn move_to(&self, r: RECT, max: bool) {
+        unsafe {
+            if IsZoomed(self.hwnd).as_bool() {
+                let _ = ShowWindow(self.hwnd, SW_RESTORE);
+            }
+            // Twice, because on the way to a screen with another scale Windows changes the size.
+            for _ in 0..2 {
+                let _ = SetWindowPos(self.hwnd, None, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE);
+            }
+            if max {
+                let _ = ShowWindow(self.hwnd, SW_MAXIMIZE);
+            }
+        }
     }
 
     /// Where a tab's page goes: all of the room, or its half.
@@ -885,7 +932,9 @@ impl Window {
         if self.upright() {
             self.layout(); // the engine has just put a window over everything
         }
-        if t.id == self.active.get() && self.focus_page.get() {
+        // A tab that comes up here because the one before went to a window of its own must not call the user back.
+        let elsewhere = app().window(unsafe { GetForegroundWindow() }).is_some_and(|w| w.hwnd != self.hwnd);
+        if t.id == self.active.get() && self.focus_page.get() && !elsewhere {
             self.give_focus(t.id, &v);
         }
     }
@@ -952,14 +1001,25 @@ impl Window {
     }
 
     fn end_tab(self: &Rc<Self>, id: u32, remember: bool) {
-        let Some(i) = self.index_of(id) else { return self.end_shelved(id, remember) };
+        if self.index_of(id).is_none() {
+            return self.end_shelved(id, remember);
+        }
         if self.tabs.borrow().len() == 1 && self.end_last(id) {
             return;
         }
-        let t = self.tabs.borrow_mut().remove(i);
+        let Some((t, i)) = self.pull(id) else { return };
         if remember {
             self.remember(&t, i);
         }
+        t.close();
+        self.sync();
+        app().session_changed();
+    }
+
+    /// Takes a tab out of the row. If it was in front, another one comes up. Says where it was.
+    pub fn pull(self: &Rc<Self>, id: u32) -> Option<(Rc<Tab>, usize)> {
+        let i = self.index_of(id)?;
+        let t = self.tabs.borrow_mut().remove(i);
         let beside = self.pair_of(id).map(|p| p.other(id));
         self.pairs.borrow_mut().retain(|p| !p.has(id));
         self.settle(0);
@@ -973,9 +1033,7 @@ impl Window {
         } else if beside.is_some() {
             self.layout(); // the other half gets the whole window
         }
-        t.close();
-        self.sync();
-        app().session_changed();
+        Some((t, i))
     }
 
     /// Notes a tab that is about to close, and its place in the row.
@@ -1127,9 +1185,7 @@ impl Window {
     // ---- session
 
     pub fn session(&self) -> Value {
-        let mut p = WINDOWPLACEMENT { length: size_of::<WINDOWPLACEMENT>() as u32, ..Default::default() };
-        let _ = unsafe { GetWindowPlacement(self.hwnd, &mut p) };
-        let p = self.fullscreen.get().unwrap_or(p);
+        let p = self.placement();
         let r = p.rcNormalPosition;
         let mut out = self.rows_json();
         out["rect"] = json!([r.left, r.top, r.right - r.left, r.bottom - r.top]);
@@ -1602,7 +1658,7 @@ impl Window {
             "space.next" => self.step_space(1),
             "space.prev" => self.step_space(-1),
             "win.new" | "win.private" => {
-                if let Ok(w) = self.open_beside_this(cmd == "win.private") {
+                if let Ok(w) = self.open_beside_this(cmd == "win.private", None) {
                     w.new_tab("oxide://newtab/", Open::Front);
                 }
             }
@@ -1918,7 +1974,8 @@ extern "system" fn main_proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESU
             }
             WM_MOVE => {
                 if let Some(w) = win() {
-                    for v in w.shown().into_iter().filter_map(|id| w.tab(id)?.view()) {
+                    let toolbar = w.chrome.borrow().clone();
+                    for v in w.shown().into_iter().filter_map(|id| w.tab(id)?.view()).chain(toolbar) {
                         let _ = v.ctl.NotifyParentWindowPositionChanged();
                     }
                     if w.overlay_kind() != "install" {

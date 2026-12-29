@@ -87,6 +87,16 @@ impl View {
         let _ = unsafe { self.ctl.MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC) };
     }
 
+    /// Puts it into another window, with its page as it is.
+    pub fn move_to(&self, parent: HWND) {
+        unsafe {
+            if let Err(e) = self.ctl.SetParentWindow(parent) {
+                eprintln!("moving a page: {e}");
+            }
+            let _ = self.ctl.NotifyParentWindowPositionChanged();
+        }
+    }
+
     pub fn bounds(&self, r: RECT) {
         let _ = unsafe { self.ctl.SetBounds(r) };
     }
@@ -222,7 +232,14 @@ pub fn page_script(private: bool, key: &str) -> String {
     if !private {
         js += &text(ui!("store.js")); // extensions are off in private windows
     }
+    if st.dark_pages {
+        js += &boxes_script();
+    }
     js
+}
+/// Keeps text boxes readable on pages that Chromium darkens.
+pub fn boxes_script() -> String {
+    String::from_utf8(ui!("boxes.js")).unwrap_or_default()
 }
 /// Finds the article of a page. `what` is "check" or "read".
 pub fn extract_script(what: &str) -> String {

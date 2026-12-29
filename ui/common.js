@@ -144,6 +144,7 @@ export function favicon(key, url = '') {
   const own = url.startsWith('oxide://') && OWN[url.slice(8).split(/[/?#]/)[0]];
   if (own || !key) return h('span.fav', icon(own || 'globe'));
   const img = h('img', { alt: '', src: '/icon/' + encodeURIComponent(key) });
+  img.draggable = false; // the tab it is on can be dragged
   img.addEventListener('error', () => img.replaceWith(icon('globe')));
   return h('span.fav', img);
 }

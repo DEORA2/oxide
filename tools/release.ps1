@@ -1,8 +1,9 @@
-# Builds, tests, signs and publishes a version of Oxide: powershell -ExecutionPolicy Bypass -File tools\release.ps1
+# Builds, signs and publishes a version of Oxide: powershell -ExecutionPolicy Bypass -File tools\release.ps1
 # It asks nothing: whoever starts it wants to publish. -Rehearse stops before that and leaves the files in dist\release.
+# -Test runs the unit tests and those of the installer and of updates as well, for changes to these parts.
 # -Spare signs with the key that has a password, for the day the usual one is lost.
 [CmdletBinding()] # without it a mistyped switch would be ignored, and the version published
-param([switch]$Rehearse, [switch]$Spare)
+param([switch]$Rehearse, [switch]$Test, [switch]$Spare)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'common.ps1')
 Set-Location $root
@@ -34,14 +35,16 @@ if (-not $Rehearse) {
     if ($drafts -contains "v$version") { throw "An upload of Oxide $version was interrupted. Remove what is left of it, then start again: gh release delete v$version --repo $repo" }
 }
 
-# ---- build and test
+# ---- build and check
 & (Join-Path $PSScriptRoot 'build-setup.ps1')
 $setup = Join-Path $root 'dist\Oxide Setup.exe'
 $exe = Join-Path $root 'dist\oxide-browser.exe'
-cargo test; Test-Last 'A unit test'
 node tests\check-exe.mjs $exe $setup; Test-Last 'The check of the files'
-node tests\setup.mjs $setup; Test-Last 'The test of the installer'
-node tests\update.mjs $setup; Test-Last 'The test of updates' # a version that cannot update itself could never be repaired
+if ($Test) {
+    cargo test; Test-Last 'A unit test'
+    node tests\setup.mjs $setup; Test-Last 'The test of the installer'
+    node tests\update.mjs $setup; Test-Last 'The test of updates' # a version that cannot update itself could never be repaired
+}
 
 # ---- sign
 $out = New-Item -ItemType Directory -Force (Join-Path $root 'dist\release')

@@ -4,7 +4,7 @@ import { readdirSync } from 'node:fs';
 const here = new URL('.', import.meta.url);
 const [exe, ...only] = process.argv.slice(2);
 const all = readdirSync(here).filter((f) => f.endsWith('.suite.mjs')).map((f) => f.replace('.suite.mjs', ''));
-const ALONE = ['data', 'extensions', 'look', 'menus', 'motion', 'opening', 'signins', 'spacedata', 'spaceexts', 'spacegone', 'spaces', 'spacesmore', 'store', 'tools', 'video']; // menus and pop-ups close when another window takes the focus, and two of them measure timing
+const ALONE = ['carry', 'data', 'extensions', 'look', 'menus', 'motion', 'opening', 'signins', 'spacedata', 'spaceexts', 'spacegone', 'spaces', 'spacesmore', 'store', 'tools', 'video']; // menus and pop-ups close when another window takes the focus, tabs are dropped on the window that is on top, and two of them measure timing
 const run = (name) => new Promise((done) => {
   const t = Date.now();
   let out = '';

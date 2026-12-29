@@ -140,6 +140,10 @@ fn ui(win: &Rc<Window>, cmd: &str, a: &Value) -> Option<Value> {
             app.delete_space(win, a["id"].as_i64()?);
         }
         "tab.space" => win.send_tab(id(a), a["to"].as_i64()?),
+        "tab.carry" => win.carry(id(a), a["x"].as_f64()?, a["y"].as_f64()?),
+        "tab.stay" => win.carry_ends(),
+        "tab.drop" => win.let_go(id(a), (a["x"].as_f64()?, a["y"].as_f64()?), (a["gx"].as_f64()?, a["gy"].as_f64()?)),
+        "tab.window" => win.tab_to_window(id(a)),
         "split.join" => win.join(win.active.get(), id(a)),
         "split.part" => win.part(id(a)),
         "tab.pin" => win.pin_tab(id(a), a["on"] == true),

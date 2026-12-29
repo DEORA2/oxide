@@ -24,7 +24,7 @@ Pages are drawn by Chromium, through the WebView2 engine that comes with Windows
 - **Your own look**: eight color themes or your own, accent color, tab shape and width, spacing, toolbar size, animation speed, which buttons the toolbar has and in what order, and a new tab page with your picture, colors, clock, greeting and shortcuts. Every section of Settings can be reset and undone, and settings can be saved to a file.
 - **Page tools**: screenshots of the screen or the whole page, videos in a small window on top, dark versions of websites that have none, saving pages, permissions and data per site. Downloads go on when you close the tab they came from, and continue after a lost connection.
 - **Updates**: Oxide looks for a new version every four hours, fetches it in the background, and starts with it the next time, or when you press Restart. If the new version does not come up, the one before it is put back and opens with your tabs. Settings has the switch and the list of what is new.
-- **Tabs and pages**: tabs you can drag, pin, mute and put to sleep; a search over all open tabs; recently closed tabs and windows; lists behind Back and Forward; session restore; private windows; a zoom per site; recovery after a crash.
+- **Tabs and pages**: tabs you can drag, also into a window of their own on another screen, pin, mute and put to sleep; a search over all open tabs; recently closed tabs and windows; lists behind Back and Forward; session restore; private windows; a zoom per site; recovery after a crash.
 - **Sign-ins from another browser**: Settings, "From another browser". Oxide reads Firefox's cookies directly. Chrome, Edge, Brave, Vivaldi and Opera lock theirs, so Oxide gives you a small extension to load there: press "Send to Oxide" and the cookies come straight over, without leaving the computer. The extension then removes itself. It can also bring the local storage of the sites you have open.
 - **Finding things**: addresses finish as you type; words such as `@w` search one site directly; bookmarks and history can be copied from Chrome, Edge, Brave and Vivaldi. Ideas from the search engine are off until you turn them on, because they send what you type.
 
@@ -87,7 +87,7 @@ If the project sits in a deeply nested folder, linking can fail with `LNK1104` b
 
 ## Tests
 
-`cargo test` runs the unit tests. The browser tests start the real program with throwaway profiles and need Node 22.13 or later. Windows open on screen while they run; leave them alone.
+`cargo test` runs the unit tests. The browser tests start the real program with throwaway profiles and need Node 22.13 or later. Windows open on screen while they run; leave them alone. After a small change the suites for that part are enough: name them after the program, as in `node tests/e2e/run.mjs dist/oxide-browser.exe carry boxes`.
 
 ```powershell
 node tests/e2e/run.mjs dist/oxide-browser.exe
@@ -107,7 +107,7 @@ For a new version, raise the number in `Cargo.toml`, write what is new into `CHA
 powershell -ExecutionPolicy Bypass -File tools\release.ps1
 ```
 
-It builds, tests, signs, and publishes `Oxide-Setup.exe` and `update.txt` without asking. With `-Rehearse` it stops before publishing; with `-Spare` it signs with the spare key.
+It builds, signs, and publishes `Oxide-Setup.exe` and `update.txt` without asking, and checks the finished files. With `-Test` it also runs the unit tests and the tests of the installer and of updates, which is wise after changes to those; with `-Rehearse` it stops before publishing; with `-Spare` it signs with the spare key.
 
 - `update.txt` has the signatures (ECDSA P-256, base64) in its first line. The rest is what they sign: version, size and SHA-256 of the setup file, SHA-256 of the program, and the notes.
 - To change to another key, add the new public half to `KEYS` in `src/update.rs`, publish a version signed with an old one, and sign with the new one after that. If all keys are lost, everyone has to install the next version by hand.

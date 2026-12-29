@@ -267,14 +267,17 @@ impl Window {
         let t = Rc::new(Tab::new(app().next_id(), self, url, space));
         t.visible.set(false);
         t.group.set(group);
-        let mut shelves = self.shelves.borrow_mut();
-        if !shelves.iter().any(|s| s.space == space) {
-            shelves.push(Shelf::new(space));
-        }
-        if let Some(s) = shelves.iter_mut().find(|s| s.space == space) {
-            s.put(&t, at);
-        }
+        self.put_on_shelf(&t, at);
         t
+    }
+    pub fn put_on_shelf(&self, t: &Rc<Tab>, at: Option<usize>) {
+        let mut shelves = self.shelves.borrow_mut();
+        if !shelves.iter().any(|s| s.space == t.space) {
+            shelves.push(Shelf::new(t.space));
+        }
+        if let Some(s) = shelves.iter_mut().find(|s| s.space == t.space) {
+            s.put(t, at);
+        }
     }
     /// Where a tab stands in its row, if that is on a shelf.
     pub fn shelf_index(&self, id: u32) -> Option<usize> {
@@ -310,11 +313,15 @@ impl Window {
         app().session_changed();
     }
 
+    /// The space with tabs in this window that was on screen before this one.
+    pub fn last_shelf(&self) -> Option<i64> {
+        self.shelves.borrow().iter().max_by_key(|s| s.left).map(|s| s.space)
+    }
+
     /// The last tab of the space on screen is about to go. The window stays as long as another space has tabs here.
     /// Says whether that settles it.
     pub fn end_last(self: &Rc<Self>, id: u32) -> bool {
-        let next = self.shelves.borrow().iter().max_by_key(|s| s.left).map(|s| s.space);
-        let Some(next) = next else {
+        let Some(next) = self.last_shelf() else {
             self.close();
             return true;
         };

@@ -1,5 +1,6 @@
-# Sends one key without modifiers to the page on screen of a program, without touching the real keyboard.
-param([int]$id, [int]$vk)
+# Sends one key without modifiers to the page on screen of a program, without touching the real keyboard. It can be
+# told which window, as windows.ps1 lists them.
+param([int]$id, [int]$vk, [long]$window = 0)
 Add-Type @'
 using System; using System.Text; using System.Runtime.InteropServices;
 public static class Press {
@@ -13,11 +14,11 @@ public static class Press {
   [DllImport("user32")] static extern bool GetClientRect(IntPtr h, out Rect r);
   [DllImport("user32")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
   static string Name(IntPtr h) { var s = new StringBuilder(200); GetClassName(h, s, 200); return s.ToString(); }
-  public static string Key(int id, int vk) {
+  public static string Key(int id, int vk, long window) {
     IntPtr best = IntPtr.Zero; long most = 0;
     EnumWindows((h, l) => {
       int p; GetWindowThreadProcessId(h, out p);
-      if (p == id && Name(h) == "OxideMain") EnumChildWindows(h, (c, l2) => {
+      if (p == id && Name(h) == "OxideMain" && (window == 0 || window == (long)h)) EnumChildWindows(h, (c, l2) => {
         Rect r; GetClientRect(c, out r); long size = (long)r.r * r.b;
         if (Name(c) == "Chrome_WidgetWin_1" && IsWindowVisible(c) && size > most) { best = c; most = size; }
         return true;
@@ -30,4 +31,4 @@ public static class Press {
   }
 }
 '@
-[Press]::Key($id, $vk)
+[Press]::Key($id, $vk, $window)

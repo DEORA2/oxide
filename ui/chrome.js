@@ -109,7 +109,7 @@ function makeTab(t) {
 function drawTab(el, t) {
   const old = el.data || {};
   el.data = t;
-  el.className = `tab${t.id === state.active ? ' on' : ''}${t.pinned ? ' pin' : ''}${t.asleep ? ' asleep' : ''}${el.dragging ? ' drag' : ''}${t.group ? ' in' : ''}${t.beside ? ' duo' : ''}${t.beside === state.active ? ' beside' : ''}${folded(t) ? ' away' : ''}`;
+  el.className = `tab${t.id === state.active ? ' on' : ''}${t.pinned ? ' pin' : ''}${t.asleep ? ' asleep' : ''}${el.dragging ? ' drag' : ''}${el.out ? ' out' : ''}${t.group ? ' in' : ''}${t.beside ? ' duo' : ''}${t.beside === state.active ? ' beside' : ''}${folded(t) ? ' away' : ''}`;
   if (t.group) el.dataset.color = groupOf(t.group)?.color; else delete el.dataset.color;
   el.setAttribute('aria-selected', t.id === state.active);
   const name = t.title || (t.url.startsWith('oxide://newtab') ? 'New tab' : pretty(t.url)) || 'Loading…';
@@ -218,8 +218,11 @@ $('#strip').addEventListener('pointerleave', () => {
 /**
  * Lets `el` follow the pointer along its row, or up and down in the strip at the side. Places are compared by where elements belong, not where a slide has them now.
  * The pointer is captured by the row, not the element: moving an element in the page would end its own capture.
+ * `leave` is told where the pointer is once it has left the row for good, null when it comes back, and at the end
+ * whether it was let go out there.
  */
-function dragAlong(e, el, row, moveTo, done, down = false) {
+let callOff;
+function dragAlong(e, el, row, moveTo, done, down = false, leave) {
   const [client, near, start, far, scroll, room] = down ? ['clientY', 'top', 'offsetTop', 'offsetHeight', 'scrollTop', 'clientHeight'] : ['clientX', 'left', 'offsetLeft', 'offsetWidth', 'scrollLeft', 'clientWidth'];
   const by = (n) => (down ? `0 ${n}px` : `${n}px 0`);
   const from = e[client];
@@ -229,16 +232,27 @@ function dragAlong(e, el, row, moveTo, done, down = false) {
   const least = row[start] + (down ? 0 : parseFloat(getComputedStyle(row).paddingLeft));
   let x = from - base;
   let sent;
+  const gone = (ev) => {
+    const r = (down ? $('#side') : $('#strip')).getBoundingClientRect();
+    const [px, py] = [ev.clientX, ev.clientY];
+    return px < -24 || py < -24 || (down ? px > r.right + 40 || py > innerHeight + 24 : py > r.bottom + 40 || px > innerWidth + 24);
+  };
   el.follow = () => {
     if (!el.dragging) return;
     const to = Math.max(least, Math.min(x - grab, row[start] + row[room] - el[far]));
-    el.style.translate = by(to - left(el));
+    el.style.translate = el.out ? '' : by(to - left(el)); // outside, its place in the row waits for it
   };
   const move = (ev) => {
+    if (!ev.buttons) return up({ type: 'pointercancel' }); // nobody said that it was let go
     x = ev[client] - base;
-    if (!el.dragging && Math.abs(ev[client] - from) < 6) return;
-    if (!el.dragging) { el.dragging = true; el.slide?.cancel(); row.setPointerCapture(ev.pointerId); el.classList.add('drag'); }
+    if (!el.dragging && Math.abs(ev[client] - from) < 6 && !(leave && gone(ev))) return; // it may leave straight away from the row
+    if (!el.dragging) { el.dragging = true; el.slide?.cancel(); row.setPointerCapture(ev.pointerId); el.classList.add('drag'); callOff = () => up({ type: 'pointercancel' }); }
+    const was = el.out;
+    el.out = !!leave && gone(ev);
+    el.classList.toggle('out', el.out);
     el.follow();
+    if (el.out || was) leave(el.out ? ev : null);
+    if (el.out) return;
     const list = [...row.children].filter((n) => !n.inert && !n.classList.contains('away'));
     const i = list.indexOf(el);
     const mid = (n) => left(n) + n[far] / 2;
@@ -246,7 +260,11 @@ function dragAlong(e, el, row, moveTo, done, down = false) {
     const to = i > 0 && x < mid(list[i - 1]) ? i - 1 : i < list.length - 1 && x > mid(list[i + 1]) ? i + 1 : i;
     if (to !== i && sent !== `${i}>${to}` && moveTo(to, list, i) !== false) sent = `${i}>${to}`;
   };
-  const up = () => {
+  const up = (ev) => {
+    callOff = undefined;
+    if (el.out) leave(ev, ev.type === 'pointerup');
+    el.out = false;
+    el.classList.remove('out');
     const was = el.style.translate;
     const moved = el.dragging;
     el.dragging = false;
@@ -254,12 +272,12 @@ function dragAlong(e, el, row, moveTo, done, down = false) {
     el.style.translate = '';
     el.classList.remove('drag');
     if (was) el.slide = play(el, [{ translate: was }, { translate: '0 0' }]);
-    row.removeEventListener('pointermove', move);
+    removeEventListener('pointermove', move);
     removeEventListener('pointerup', up);
     removeEventListener('pointercancel', up);
     done?.(moved);
   };
-  row.addEventListener('pointermove', move);
+  addEventListener('pointermove', move); // on its first move a quick pointer may be past the row already
   addEventListener('pointerup', up);
   addEventListener('pointercancel', up);
 }
@@ -274,7 +292,30 @@ const startDrag = (e, el, id) => dragAlong(e, el, $('#tabs'), (to, list, i) => {
     if (on && g.shut) tell('tab.move', { id, before: after((t) => t.group === g.id), group: 0 });
     else tell('tab.move', { id, before: first || after((t) => t.id === id), group: on ? g.id : 0 });
   } else tell('tab.move', { id, before: on ? after((t) => t.id === n.data.id) : n.data.id, group: n.data.group });
-}, undefined, state.side);
+}, undefined, state.side, carrying(e, el, id));
+/** Out of the strip a tab is on its way to a window of its own, or to another one. */
+function carrying(e, el, id) {
+  const [a, b] = [el.getBoundingClientRect(), $('#tabs').getBoundingClientRect()];
+  const grip = { gx: Math.max(0, b.left) + Math.min(e.clientX - a.left, 160), gy: Math.min(e.clientY, 60) };
+  let due = 0;
+  return (ev, dropped) => {
+    cancelAnimationFrame(due);
+    if (!ev || dropped === false) return tell('tab.stay');
+    const at = { id, x: ev.clientX, y: ev.clientY };
+    if (dropped) tell('tab.drop', { ...at, ...grip }); else due = requestAnimationFrame(() => tell('tab.carry', at));
+  };
+}
+/** A tab from another window was dropped here: it goes where the pointer was. */
+let landed;
+function land() {
+  const el = landed && tabEls.get(landed.id);
+  if (!el) return;
+  const { id, x, y } = landed;
+  landed = undefined;
+  const past = (n) => { const r = n.getBoundingClientRect(); return state.side ? y > r.top + r.height / 2 : x > r.left + r.width / 2; };
+  const next = state.tabs.find((t) => t.id !== id && !folded(t) && !past(tabEls.get(t.id)));
+  if (next) tell('tab.move', { id, before: next.id, group: 0 });
+}
 const startGroupDrag = (e, el, id) => dragAlong(e, el, $('#tabs'), (to, list, i) => {
   if (!carried) return false; // its tabs are still folded into it at the next move
   const n = list[to];
@@ -628,13 +669,16 @@ listen((m) => {
     state = m;
     draw(was);
     nameGroup();
+    land();
     if (!was.nav) play(document.body, FADE, 160);
   } else if (m.type === 'focusAddress') {
     typed = false;
     url.focus();
     resetUrl();
     url.select();
-  } else if (m.type === 'pick') choose(m, m.newTab);
+  } else if (m.type === 'landed') { landed = m; land(); }
+  else if (m.type === 'calloff') callOff?.();
+  else if (m.type === 'pick') choose(m, m.newTab);
   else if (m.type === 'ideas') { if (m.text === asked && items.length) items = m.items; }
   else if (m.type === 'edit') edit(m);
   else if (m.type === 'blur') url.blur();

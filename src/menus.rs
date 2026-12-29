@@ -219,7 +219,7 @@ pub fn data(win: &Rc<Window>, kind: &str, a: &Value) -> Option<Value> {
         }
         "tab" => {
             let t = win.here(id as u32)?;
-            json!({"id": t.id, "spaces": !win.private && app.usable_spaces().len() > 1, "side": app.settings.borrow().tabs_place == "side", "pinned": t.pinned.get(), "group": t.group.get(), "groups": !win.groups.borrow().is_empty(), "beside": win.pair_of(t.id).is_some(), "volume": t.volume.get(), "muted": t.muted.get(), "count": win.tabs.borrow().len(), "video": t.audible.get(),
+            json!({"id": t.id, "spaces": !win.private && app.usable_spaces().len() > 1, "side": app.settings.borrow().tabs_place == "side", "pinned": t.pinned.get(), "group": t.group.get(), "groups": !win.groups.borrow().is_empty(), "beside": win.pair_of(t.id).is_some(), "volume": t.volume.get(), "muted": t.muted.get(), "count": win.tabs.borrow().len(), "alone": win.every_tab().len() == 1, "video": t.audible.get(),
                 "active": t.id == win.active.get(), "asleep": t.asleep.get() || t.view().is_none(), "clean": clean(&t.url.borrow())})
         }
         "folder" => {

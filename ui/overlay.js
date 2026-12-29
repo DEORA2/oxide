@@ -217,6 +217,7 @@ const VIEWS = {
       row('pin', d.pinned ? 'Unpin' : 'Pin', t('tab.pin', { on: !d.pinned })),
       d.group ? row('group', 'Take out of the group', t('tab.group', { to: null })) : !d.pinned && row('group', 'Add to a group', d.groups ? () => turn('togroup', { id: d.id }) : () => tell('tab.group', { id: d.id, to: 0 }), d.groups ? icon('more') : undefined),
       d.spaces && row('layers', 'Move to a space', () => turn('tospace', { id: d.id }), icon('more')),
+      !d.alone && row('window', 'Move to a new window', t('tab.window')),
       d.beside ? row('split', 'End split view', t('split.part')) : !d.active && row('split', 'Show beside this tab', t('split.join')),
       h('hr'),
       row(d.muted ? 'sound' : 'mute', d.muted ? 'Unmute' : 'Mute', t('tab.mute', { on: !d.muted })),

@@ -47,6 +47,8 @@ html, body { height: 100%; overflow: hidden; user-select: none; background: var(
 .tab .snd svg { width: 15px; height: 15px; }
 .tab.pin .snd { position: absolute; right: 1px; top: 1px; width: 15px; height: 15px; background: var(--strip); }
 .tab.drag { z-index: 2; background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+/* Carried out of the strip. Letting go now opens a window. */
+.tab.out { opacity: .35; }
 .gone .x, .gone .snd, .gone .two { display: none; }
 .tab .two { display: none; flex: none; align-items: center; opacity: .7; }
 .tab .two svg { width: 14px; height: 14px; }

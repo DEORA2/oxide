@@ -11,6 +11,7 @@ use windows::Win32::System::Com::IStream;
 use windows::core::{Interface, Result};
 
 use crate::app::{after, app, defer};
+use crate::carry::Home;
 use crate::util::*;
 use crate::view::{self, View};
 use crate::window::Window;
@@ -21,7 +22,7 @@ const BLANK: &str = "about:blank";
 
 pub struct Tab {
     pub id: u32,
-    pub win: Weak<Window>,
+    pub win: Home,
     /// The space it belongs to for as long as it lives. A page cannot change its sign-ins.
     pub space: i64,
     /// Kept here too, because a tab with a running download outlives its window.
@@ -163,7 +164,7 @@ impl Tab {
     pub fn new(id: u32, win: &Rc<Window>, url: &str, space: i64) -> Self {
         Tab {
             id,
-            win: Rc::downgrade(win),
+            win: Home::new(win),
             space,
             private: win.private,
             key: crate::app::random_key(),
@@ -314,6 +315,7 @@ impl Tab {
         let Some(win) = self.win.upgrade() else { return };
         self.drawn.set(false);
         let me = Rc::downgrade(self);
+        let parent = win.hwnd.0 as isize;
         View::create(win.hwnd, self.space, win.private, move |r| {
             let (tab, view) = match (me.upgrade(), r) {
                 (Some(t), Ok(v)) => (t, v),
@@ -363,6 +365,9 @@ impl Tab {
                 }
                 tab.set_muted_in(&v, tab.muted.get());
                 if let Some(win) = tab.win.upgrade() {
+                    if win.hwnd.0 as isize != parent {
+                        v.move_to(win.hwnd); // the tab was carried to another window meanwhile
+                    }
                     win.view_ready(&tab, &v);
                 }
                 if !ready(&v) {
@@ -372,6 +377,11 @@ impl Tab {
                 }
             });
         });
+    }
+
+    /// Its page is on the way, in a view that belongs to its window.
+    pub fn being_made(&self) -> bool {
+        self.creating.get()
     }
 
     /// Registers the script that runs in every frame before the page's own scripts.
@@ -917,7 +927,7 @@ impl Tab {
         if let Some(note) = url::Url::parse(url).ok().filter(|u| u.host_str().is_some_and(|h| h == format!("{}.oxide.invalid", self.key))) {
             let get = |k: &str| note.query_pairs().find(|p| p.0 == k).map(|p| p.1.into_owned()).unwrap_or_default();
             if get("why") == "plain" {
-                let tabs = self.win.upgrade().map(|w| w.every_tab()).unwrap_or_default();
+                let tabs = app().all_tabs();
                 if let Some(t) = tabs.iter().filter(|t| t.parent.get() == self.id).max_by_key(|t| t.id) {
                     t.plain.set(true);
                 }
@@ -984,7 +994,7 @@ impl Tab {
             let url = url.to_string();
             defer(move || {
                 let Some(win) = me.win.upgrade() else { return };
-                if let Some(o) = win.tab(me.parent.get()) {
+                if let Some(o) = app().all_tabs().iter().find(|o| o.id == me.parent.get()) {
                     o.hold(&url, "list");
                 }
                 win.drop_tab(me.id);
@@ -1275,8 +1285,8 @@ impl Tab {
                 }
             }), &mut token)?;
 
-            let win = self.win.clone();
-            v.ctl.add_AcceleratorKeyPressed(&crate::keys::handler(win, true), &mut token)?;
+            let me = Rc::downgrade(self);
+            v.ctl.add_AcceleratorKeyPressed(&crate::keys::handler(move || me.upgrade()?.win.upgrade(), true), &mut token)?;
         }
         Ok(())
     }

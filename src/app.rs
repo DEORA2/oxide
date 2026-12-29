@@ -555,7 +555,13 @@ impl App {
         if (new.dark_pages, &new.dark_off) != (old.dark_pages, &old.dark_off) {
             self.fit_dark();
         }
-        let guards = |s: &Settings| (s.click_ads.clone(), s.shield, s.shield_allow.clone(), s.popup_allow.clone(), s.cookie_notices, s.cookie_off.clone());
+        if new.dark_pages && !old.dark_pages {
+            // Pages that are open already were loaded without this.
+            for v in self.all_tabs().iter().filter(|t| is_web(&t.url.borrow())).filter_map(|t| t.view()) {
+                v.eval(&crate::view::boxes_script(), |_| {});
+            }
+        }
+        let guards = |s: &Settings| (s.click_ads.clone(), s.shield, s.shield_allow.clone(), s.popup_allow.clone(), s.cookie_notices, s.cookie_off.clone(), s.dark_pages);
         let renew = guards(&new) != guards(old);
         for t in self.all_tabs() {
             t.refresh_shielded();
@@ -569,7 +575,9 @@ impl App {
     pub fn fit_dark(&self) {
         for t in self.all_tabs() {
             let url = t.url.borrow().clone();
-            t.fit_dark(&url);
+            if let (true, Some(v)) = (t.fit_dark(&url), t.view()) {
+                v.eval("dispatchEvent(new Event('oxide-dark'))", |_| {}); // for boxes.js
+            }
         }
     }
 

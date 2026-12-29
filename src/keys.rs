@@ -2,7 +2,7 @@
 
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::rc::{Rc, Weak};
+use std::rc::Rc;
 use webview2_com::AcceleratorKeyPressedEventHandler;
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
@@ -220,9 +220,10 @@ fn down(k: VIRTUAL_KEY) -> bool {
     unsafe { GetKeyState(i32::from(k.0)) < 0 }
 }
 
-pub fn handler(win: Weak<Window>, in_page: bool) -> ICoreWebView2AcceleratorKeyPressedEventHandler {
+/// `win` finds the window the keys are meant for.
+pub fn handler(win: impl Fn() -> Option<Rc<Window>> + 'static, in_page: bool) -> ICoreWebView2AcceleratorKeyPressedEventHandler {
     AcceleratorKeyPressedEventHandler::create(Box::new(move |_, args| {
-        let (Some(args), Some(win)) = (args, win.upgrade()) else { return Ok(()) };
+        let (Some(args), Some(win)) = (args, win()) else { return Ok(()) };
         unsafe {
             let kind: COREWEBVIEW2_KEY_EVENT_KIND = get(|p| args.KeyEventKind(p));
             if kind != COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN && kind != COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN {

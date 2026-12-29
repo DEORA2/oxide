@@ -1,5 +1,6 @@
 //! The words "… is now full screen" over a page that fills the screen. Windows paints them, not the page, and they
-//! take neither the pointer nor the keyboard. Without them a page could pass itself off as the desktop.
+//! take neither the pointer nor the keyboard. Without them a page could pass itself off as the desktop. The words at the
+//! pointer while a tab is carried out of its window look the same.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -62,19 +63,19 @@ extern "system" fn paint(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESUL
     }
 }
 
-/// Tells who fills the screen for as long as that lasts: at first, and whenever the pointer goes to the upper edge.
-pub fn full_screen(win: &Rc<Window>, host: &str) {
-    // The end of a long host is what counts.
-    let n = host.chars().count();
-    let who = if n > 60 { format!("\u{2026}{}", host.chars().skip(n - 60).collect::<String>()) } else { host.to_string() };
-    let text = format!("{} is now full screen. Press Esc to leave.", if who.is_empty() { "This page" } else { &who });
-    let hwnd = unsafe {
-        let Ok(inst) = GetModuleHandleW(None) else { return };
-        let ex = WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_LAYERED;
-        let Ok(hwnd) = CreateWindowExW(ex, CLASS, &h(&text), WS_POPUP, 0, 0, 10, 10, Some(win.hwnd), None, Some(inst.into()), None) else { return };
+/// A window for words, which is not to be seen yet.
+fn new_words(owner: HWND, more: WINDOW_EX_STYLE) -> Option<HWND> {
+    unsafe {
+        let inst = GetModuleHandleW(None).ok()?;
+        let ex = WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_LAYERED | more;
+        let hwnd = CreateWindowExW(ex, CLASS, w!(""), WS_POPUP, 0, 0, 10, 10, Some(owner), None, Some(inst.into()), None).ok()?;
         let v = DWMWCP_ROUND;
         let _ = DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, (&raw const v).cast(), size_of_val(&v) as u32);
-        let dpi = windows::Win32::UI::HiDpi::GetDpiForWindow(win.hwnd) as i32;
+        Some(hwnd)
+    }
+}
+fn width(hwnd: HWND, text: &str, dpi: i32) -> i32 {
+    unsafe {
         let dc = GetDC(Some(hwnd));
         let f = font(dpi);
         let old = SelectObject(dc, f.into());
@@ -83,9 +84,48 @@ pub fn full_screen(win: &Rc<Window>, host: &str) {
         SelectObject(dc, old);
         let _ = DeleteObject(f.into());
         ReleaseDC(Some(hwnd), dc);
+        size.cx
+    }
+}
+
+pub fn new_label(owner: HWND) -> Option<HWND> {
+    let hwnd = new_words(owner, WS_EX_TOPMOST)?;
+    let _ = unsafe { SetLayeredWindowAttributes(hwnd, COLORREF(0), 235, LWA_ALPHA) };
+    Some(hwnd)
+}
+/// Shows these words beside the pointer, on the screen it is on.
+pub fn put_label(hwnd: HWND, text: &str, at: POINT, (work, scale): (RECT, f64)) {
+    unsafe {
+        let px = |n: f64| (n * scale).round() as i32;
+        let mut old = [0u16; 400];
+        let n = GetWindowTextW(hwnd, &mut old) as usize;
+        let mut r = RECT::default();
+        let _ = GetWindowRect(hwnd, &mut r);
+        let (mut w, h) = (r.right - r.left, px(36.0));
+        if String::from_utf16_lossy(&old[..n]) != text || r.bottom - r.top != h {
+            let _ = SetWindowTextW(hwnd, &crate::util::h(text));
+            w = width(hwnd, text, px(96.0)) + px(32.0);
+            let _ = InvalidateRect(Some(hwnd), None, true);
+        }
+        let x = (at.x + px(14.0)).min(work.right - w).max(work.left);
+        let y = if at.y + px(22.0) + h > work.bottom { at.y - px(10.0) - h } else { at.y + px(22.0) };
+        let _ = SetWindowPos(hwnd, None, x, y, w, h, SWP_NOACTIVATE | SWP_NOZORDER | SWP_SHOWWINDOW);
+    }
+}
+
+/// Tells who fills the screen for as long as that lasts: at first, and whenever the pointer goes to the upper edge.
+pub fn full_screen(win: &Rc<Window>, host: &str) {
+    // The end of a long host is what counts.
+    let n = host.chars().count();
+    let who = if n > 60 { format!("\u{2026}{}", host.chars().skip(n - 60).collect::<String>()) } else { host.to_string() };
+    let text = format!("{} is now full screen. Press Esc to leave.", if who.is_empty() { "This page" } else { &who });
+    let hwnd = unsafe {
+        let Some(hwnd) = new_words(win.hwnd, WINDOW_EX_STYLE(0)) else { return };
+        let _ = SetWindowTextW(hwnd, &h(&text));
+        let dpi = windows::Win32::UI::HiDpi::GetDpiForWindow(win.hwnd) as i32;
         let mut r = RECT::default();
         let _ = GetWindowRect(win.hwnd, &mut r);
-        let (w, h) = ((size.cx + 48 * dpi / 96).min(r.right - r.left), 44 * dpi / 96);
+        let (w, h) = ((width(hwnd, &text, dpi) + 48 * dpi / 96).min(r.right - r.left), 44 * dpi / 96);
         let _ = SetWindowPos(hwnd, None, r.left + (r.right - r.left - w) / 2, r.top + 28 * dpi / 96, w, h, SWP_NOACTIVATE | SWP_NOZORDER);
         hwnd
     };

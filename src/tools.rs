@@ -192,13 +192,16 @@ impl Tab {
         let st = a.settings.borrow();
         st.dark_pages && a.dark.get() && is_web(url) && !a.with_settings(self.private, |s| s.dark_off_for(&host_of(url)))
     }
-    pub fn fit_dark(&self, url: &str) {
+    /// True if that changes the look of the page.
+    pub fn fit_dark(&self, url: &str) -> bool {
         let on = self.wants_dark(url);
-        if let (true, Some(v)) = (self.darkened.get() != on, self.view()) {
+        let v = self.view().filter(|_| self.darkened.get() != on);
+        if let Some(v) = &v {
             self.darkened.set(on);
             // Without a value the page gets its own look back.
             v.cdp("Emulation.setAutoDarkModeOverride", &if on { json!({"enabled": true}) } else { json!({}) }, |_| {});
         }
+        v.is_some()
     }
 
     /// Puts the largest video of the page in a small window that stays on top, or takes it back.
@@ -382,7 +385,7 @@ fn zap_view(r: &Value) -> Value {
 }
 
 pub fn open_in_window(from: &Window, url: &str, private: bool) {
-    if let Ok(w) = from.open_beside_this(private) {
+    if let Ok(w) = from.open_beside_this(private, None) {
         w.new_tab(url, Open::Front);
     }
 }
